@@ -34,9 +34,10 @@ footer{font-size:14px;color:#4e6566;padding:5px}
 <body>
 <main>
 <header>
-<small>Windows 电脑 · Microsoft Edge 浏览器 · v1.1.0</small>
+<small>Windows 电脑 · Microsoft Edge 浏览器 · v1.2.0</small>
 <h1>江西课程连播安装教程</h1>
 <p>第一次使用，按下面 5 步操作。以后看课直接从<a href="#play">第 5 步</a>开始。<br>请保留这张教程页，安装过程中会回来复制脚本。</p>
+<p class="tip">已有旧版？<a href="#upgrade">直接查看升级步骤</a>。新版在连播时会尝试处理随堂打卡，成功后继续播放。</p>
 </header>
 <section>
 <h2><span>1</span>在 Edge 里安装篡改猴</h2>
@@ -58,7 +59,7 @@ footer{font-size:14px;color:#4e6566;padding:5px}
 </ol>
 <p class="tip">找不到开关时，可以查看<a href="https://www.tampermonkey.net/faq.php?locale=zh&amp;q=Q209" target="_blank" rel="noopener noreferrer">篡改猴官方权限图解 ↗</a>。</p>
 </section>
-<section>
+<section id="copy-step">
 <h2><span>3</span>把连播脚本复制到篡改猴</h2>
 <p>点下面的按钮。复制成功后，直接按下面的步骤操作。</p>
 <button class="action" type="button" id="copy">复制完整脚本</button>
@@ -68,8 +69,8 @@ footer{font-size:14px;color:#4e6566;padding:5px}
 <textarea id="source" aria-label="完整脚本" readonly spellcheck="false">// ==UserScript==
 // @name         江西智慧教育 · 课程连播
 // @namespace    urn:jx-course-player
-// @version      1.1.0
-// @description  支持江西全员培训教师学习平台和江西智慧教育平台，视频播完后自动打开下一节。
+// @version      1.2.0
+// @description  支持江西全员培训教师学习平台和江西智慧教育平台，连播时自动处理随堂打卡，播完后打开下一节。
 // @match        https://www.ttcdw.cn/p/course/videorevision/*
 // @match        https://smartjxedu.cn/*
 // @match        https://*.smartjxedu.cn/*
@@ -165,6 +166,80 @@ footer{font-size:14px;color:#4e6566;padding:5px}
     return docs;
   }
 
+  // 只处理随堂打卡窗口。以弹窗正文为锚点，避免点到目录或其他页面的“继续学习”。
+  let checkIn = null;
+  const compactText = text =&gt; (text || '').replace(/\s+/g, '');
+  function checkInDialog(docs) {
+    const hits = new Map();
+    const selectors = 'button,a,[role="button"],[onclick],input[type="button"],input[type="submit"],div,span,p,li';
+    for (const doc of docs) {
+      if (!doc.body || !/打\s*卡/.test(doc.body.textContent)) continue;
+      const walker = doc.createTreeWalker(doc.body, NodeFilter.SHOW_TEXT);
+      for (let text = walker.nextNode(); text; text = walker.nextNode()) {
+        if (!/打\s*卡/.test(text.data)) continue;
+        const anchor = text.parentElement;
+        if (anchor.closest('script,style,template,[inert],[aria-hidden="true"]') || !visible(anchor)) continue;
+        for (let box = anchor; box &amp;&amp; box !== doc.documentElement; box = box.parentElement) {
+          if (box.querySelector('video,iframe,#jx-course-player')) break;
+          const body = compactText(box.innerText);
+          if (body.length &gt; 350) break;
+          const success = body.includes('打卡成功');
+          if (success ? !body.includes('随堂打卡') &amp;&amp; !checkIn :
+              !body.includes('请进行课程打卡') &amp;&amp; !body.includes('随堂打卡')) continue;
+          const label = success ? '继续学习' : '确定打卡';
+          const matches = [...box.querySelectorAll(selectors)].filter(node =&gt;
+            compactText(node.tagName === 'INPUT' ? node.value : node.innerText) === label &amp;&amp; visible(node));
+          // 按钮里可能还包着文字节点、图标或多层 span。只点击一次，让事件自然冒泡。
+          for (const node of matches) {
+            if (matches.some(child =&gt; child !== node &amp;&amp; node.contains(child))) continue;
+            const action = node.closest('button,a,[role="button"],[onclick]') || node;
+            if (!box.contains(action) || action.closest('[target="_blank"],[aria-hidden="true"]')) continue;
+            hits.set(action, { action, success });
+          }
+          if (matches.length || box.matches('dialog,[role="dialog"],[aria-modal="true"]')) break;
+        }
+      }
+    }
+    if (hits.size &gt; 1) return { blocked: true };
+    const hit = hits.values().next().value;
+    if (hit) hit.blocked = !!hit.action.closest(':disabled,[disabled],[aria-disabled="true"],[inert],.disabled,.is-disabled') ||
+      getComputedStyle(hit.action).pointerEvents === 'none';
+    return hit;
+  }
+
+  function handleCheckIn(docs) {
+    if (!running || waitingSince || multiple) return;
+    const hit = checkInDialog(docs);
+    const now = Date.now();
+    if (hit) {
+      if (!checkIn) checkIn = { stage: 'ready', since: now };
+      if (hit.blocked) {
+        checkIn.status = '请检查随堂打卡窗口，按钮不可用或有多个匹配项。';
+        return;
+      }
+      // 提交后等待平台显示成功，按钮重绘也不重复提交。
+      if (checkIn.stage === 'continue' || (!hit.success &amp;&amp; checkIn.stage === 'sent')) {
+        if (now - checkIn.since &gt; 12000) checkIn.status = '打卡窗口仍在，请手动查看并处理。';
+        return;
+      }
+      checkIn.stage = hit.success ? 'continue' : 'sent';
+      checkIn.since = now;
+      checkIn.status = hit.success ? '打卡成功，正在继续学习…' : '已点击确定打卡，正在等待平台确认…';
+      hit.action.click();
+      return;
+    }
+    if (!checkIn) return;
+    // 等待平台切换弹窗。只有确认成功并且弹窗关闭后，才补一次播放。
+    if (checkIn.stage !== 'continue' &amp;&amp; now - checkIn.since &lt; 12000) return;
+    const resume = checkIn.stage === 'continue';
+    checkIn = null;
+    if (video?.ended) return ended();
+    if (resume &amp;&amp; video?.paused) {
+      attempted = false;
+      startVideo();
+    }
+  }
+
   function nextButton(docList) {
     const labels = /^(下一节(课)?|下一小节|下一课(时)?|下一讲|下一(个|段)?视频|下一课件)$/;
     const controls = [];
@@ -245,6 +320,7 @@ footer{font-size:14px;color:#4e6566;padding:5px}
 
   function stop(reason) {
     running = false;
+    checkIn = null;
     attempted = false;
     waitingSince = 0;
     clearTimeout(nextTimer);
@@ -255,7 +331,7 @@ footer{font-size:14px;color:#4e6566;padding:5px}
 
   function startVideo() {
     const target = video;
-    if (!running || !target || target.ended || attempted) return;
+    if (!running || checkIn || !target || target.ended || attempted) return;
     attempted = true;
     target.play().catch(err =&gt; {
       if (target !== video || !running || err.name === 'AbortError') return;
@@ -271,7 +347,7 @@ footer{font-size:14px;color:#4e6566;padding:5px}
     clearTimeout(nextTimer);
     // 先给播放器留出自行切节的时间。用户在 AI 标签页时，播完再展开目录。
     function advance(reopened = false) {
-      if (!running || completed !== video || !visible(completed) || !completed.ended ||
+      if (!running || checkIn || completed !== video || !visible(completed) || !completed.ended ||
           completed.currentSrc !== source || location.href !== page) return;
       let next;
       if (useCatalog) {
@@ -336,7 +412,8 @@ footer{font-size:14px;color:#4e6566;padding:5px}
 
   function render() {
     let status = message;
-    if (waitingSince) status = '正在等待下一节视频…';
+    if (checkIn) status = checkIn.status;
+    else if (waitingSince) status = '正在等待下一节视频…';
     else if (multiple) status = '检测到多个视频，请先播放要学习的那一个。';
     else if (!video &amp;&amp; !status) status = hasForeignFrame ? '未识别到视频。播放器可能位于外部嵌入页。' : '请打开一节包含视频的课程。';
     else if (video &amp;&amp; !status) {
@@ -359,11 +436,13 @@ footer{font-size:14px;color:#4e6566;padding:5px}
   }
 
   function scan() {
-    const videos = documents().flatMap(doc =&gt; [...doc.querySelectorAll('video')].filter(visible));
+    const docs = documents();
+    const videos = docs.flatMap(doc =&gt; [...doc.querySelectorAll('video')].filter(visible));
     const playing = videos.filter(item =&gt; !item.paused &amp;&amp; !item.ended);
     const target = videos.length === 1 ? videos[0] : playing.length === 1 ? playing[0] :
       (running &amp;&amp; videos.includes(video) &amp;&amp; !playing.length ? video : null);
     multiple = videos.length &gt; 1 &amp;&amp; !target;
+    handleCheckIn(docs);
     if (target !== video) {
       message = '';
       bind(target);
@@ -382,6 +461,7 @@ footer{font-size:14px;color:#4e6566;padding:5px}
       message = '';
       running = true;
       attempted = false;
+      handleCheckIn(documents());
       startVideo();
       render();
     }
@@ -394,14 +474,23 @@ footer{font-size:14px;color:#4e6566;padding:5px}
 <ol>
 <li>点 Edge 右上角的拼图图标，点「篡改猴」，再点<strong>「添加新脚本…」</strong>。如果已经进了管理面板，可以点顶部的「＋」。</li>
 <li>新页面会显示几行默认代码。用鼠标在<strong>代码文字中间</strong>点一下，按 <kbd>Ctrl + A</kbd> 全选。</li>
-<li>按 <kbd>Ctrl + V</kbd> 粘贴。开头几行应当能看到「江西智慧教育 · 课程连播」和版本号「1.1.0」。</li>
+<li>按 <kbd>Ctrl + V</kbd> 粘贴。开头几行应当能看到「江西智慧教育 · 课程连播」和版本号「1.2.0」。</li>
 <li>按 <kbd>Ctrl + S</kbd> 保存。如果弹出确认窗口，核对脚本名称后点「保存」或「安装」。</li>
 </ol>
 <p class="tip">使用组合键时，按住键盘左下角的 Ctrl，轻按一次字母键，然后一起松开。如果弹出“另存为网页”，请取消，点一下代码区再保存。</p>
 </section>
 <section>
 <h2><span>4</span>确认安装成功</h2>
-<p>点击「篡改猴」→「管理面板」→「已安装脚本」。找到<strong>江西智慧教育 · 课程连播</strong>，确认版本为 <strong>1.1.0</strong>，左侧启用开关显示为绿色。灰色时点一次开关。</p>
+<p>点击「篡改猴」→「管理面板」→「已安装脚本」。找到<strong>江西智慧教育 · 课程连播</strong>，确认版本为 <strong>1.2.0</strong>，左侧启用开关显示为绿色。灰色时点一次开关。</p>
+</section>
+<section id="upgrade">
+<h2>已安装旧版，怎么升级？</h2>
+<ol>
+<li>在<a href="#copy-step">第 3 步</a>点「复制完整脚本」。</li>
+<li>打开篡改猴「管理面板」→「已安装脚本」，找到原有的「江西智慧教育 · 课程连播」，点击右侧编辑图标。</li>
+<li>点一下代码区，按 <kbd>Ctrl + A</kbd> 全选，按 <kbd>Ctrl + V</kbd> 替换，再按 <kbd>Ctrl + S</kbd> 保存。</li>
+<li>确认版本为 1.2.0，回到视频页按 <kbd>F5</kbd> 刷新，重新点「开始连播」。</li>
+</ol>
 </section>
 <section id="play">
 <h2><span>5</span>登录平台，开始连播</h2>
@@ -413,16 +502,18 @@ footer{font-size:14px;color:#4e6566;padding:5px}
 <li>在网页右下角找「课程连播」。如果只看到小条，点「展开」，再点<strong>「开始连播」</strong>。按钮变为「停止连播」就说明连播已经开启。</li>
 <li>保持视频页打开。第一节自然播完后，看右侧蓝色选中项是否从 1.1 移到 1.2，并确认新视频开始播放。</li>
 </ol>
-<p class="tip">临时暂停可点击视频里的暂停键。要结束连播，点面板的「停止连播」。本门课结束后，请回「我的课堂」选择下一门课。学时以平台记录为准。</p>
+<p><strong>随堂打卡</strong>　开启连播后，如遇匹配的弹窗，脚本会点击「确定打卡」。平台显示「打卡成功」后，脚本会点击「继续学习」，弹窗关闭后尝试恢复播放。</p>
+<p class="tip">点击视频里的暂停键时，随堂打卡处理仍会运行。要结束连播，点面板的「停止连播」。本门课结束后，请回「我的课堂」选择下一门课。学时以平台记录为准。</p>
 </section>
 <section>
 <h2>遇到问题时</h2>
 <details><summary>右下角没有面板</summary><p>先退出视频全屏，确认已点「学习」进入视频页。示例播放页地址以 <code>www.ttcdw.cn</code> 开头。再检查第 2 步的权限、第 4 步的开关，回视频页按 F5。请在装了篡改猴的同一个 Edge 窗口里打开课程。</p></details>
 <details><summary>“开始连播”是灰色，或者视频没动</summary><p>先点右侧「课程目录」中的小节，等待画面出现，再手动点击视频中央的播放按钮。看到画面正常播放后，再点「开始连播」。</p></details>
+<details><summary>打卡弹窗一直没有关闭</summary><p>查看右下角提示。按钮不可用、同时有多个匹配项，或点击后约 12 秒弹窗仍停留时，请手动检查窗口。显示「正在等待平台确认」时，先等待平台返回结果。</p></details>
 <details><summary>第一节播完却没有切换</summary><p>先看面板提示。遇到平台弹窗，请按页面提示处理。若目录没有高亮项、编号不连续或已到最后一节，脚本会停止。手动选下一节后，再点「开始连播」。</p></details>
 <details><summary>还是用不了，怎么请朋友帮忙？</summary><p>发一张能看到播放页域名、右侧目录和连播面板的截图，说明卡在第几步。遮住姓名、账号、二维码和网址问号后面的参数。</p></details>
 </section>
-<footer>这份教程已内置 v1.1.0 脚本。连播功能在 Edge 本地模拟页面通过测试，实际课程页面可能有差异。</footer>
+<footer>这份教程已内置 v1.2.0 脚本。连播功能在 Edge 本地模拟页面通过测试，实际课程页面可能有差异。</footer>
 </main>
 <script>
 const source = document.getElementById('source');
@@ -430,7 +521,7 @@ const result = document.getElementById('result');
 document.getElementById('copy').addEventListener('click', async () => {
   try {
     await navigator.clipboard.writeText(source.value);
-    result.textContent = '已复制。现在打开篡改猴，点「添加新脚本…」。';
+    result.textContent = '已复制。首次安装点「添加新脚本」，升级请编辑原脚本。';
   } catch {
     document.getElementById('manual').open = true;
     source.focus();

@@ -1,8 +1,8 @@
 // ==UserScript==
 // @name         江西智慧教育 · 课程连播
 // @namespace    urn:jx-course-player
-// @version      1.1.0
-// @description  支持江西全员培训教师学习平台和江西智慧教育平台，视频播完后自动打开下一节。
+// @version      1.2.0
+// @description  支持江西全员培训教师学习平台和江西智慧教育平台，连播时自动处理随堂打卡，播完后打开下一节。
 // @match        https://www.ttcdw.cn/p/course/videorevision/*
 // @match        https://smartjxedu.cn/*
 // @match        https://*.smartjxedu.cn/*
@@ -98,6 +98,80 @@
     return docs;
   }
 
+  // 只处理随堂打卡窗口。以弹窗正文为锚点，避免点到目录或其他页面的“继续学习”。
+  let checkIn = null;
+  const compactText = text => (text || '').replace(/\s+/g, '');
+  function checkInDialog(docs) {
+    const hits = new Map();
+    const selectors = 'button,a,[role="button"],[onclick],input[type="button"],input[type="submit"],div,span,p,li';
+    for (const doc of docs) {
+      if (!doc.body || !/打\s*卡/.test(doc.body.textContent)) continue;
+      const walker = doc.createTreeWalker(doc.body, NodeFilter.SHOW_TEXT);
+      for (let text = walker.nextNode(); text; text = walker.nextNode()) {
+        if (!/打\s*卡/.test(text.data)) continue;
+        const anchor = text.parentElement;
+        if (anchor.closest('script,style,template,[inert],[aria-hidden="true"]') || !visible(anchor)) continue;
+        for (let box = anchor; box && box !== doc.documentElement; box = box.parentElement) {
+          if (box.querySelector('video,iframe,#jx-course-player')) break;
+          const body = compactText(box.innerText);
+          if (body.length > 350) break;
+          const success = body.includes('打卡成功');
+          if (success ? !body.includes('随堂打卡') && !checkIn :
+              !body.includes('请进行课程打卡') && !body.includes('随堂打卡')) continue;
+          const label = success ? '继续学习' : '确定打卡';
+          const matches = [...box.querySelectorAll(selectors)].filter(node =>
+            compactText(node.tagName === 'INPUT' ? node.value : node.innerText) === label && visible(node));
+          // 按钮里可能还包着文字节点、图标或多层 span。只点击一次，让事件自然冒泡。
+          for (const node of matches) {
+            if (matches.some(child => child !== node && node.contains(child))) continue;
+            const action = node.closest('button,a,[role="button"],[onclick]') || node;
+            if (!box.contains(action) || action.closest('[target="_blank"],[aria-hidden="true"]')) continue;
+            hits.set(action, { action, success });
+          }
+          if (matches.length || box.matches('dialog,[role="dialog"],[aria-modal="true"]')) break;
+        }
+      }
+    }
+    if (hits.size > 1) return { blocked: true };
+    const hit = hits.values().next().value;
+    if (hit) hit.blocked = !!hit.action.closest(':disabled,[disabled],[aria-disabled="true"],[inert],.disabled,.is-disabled') ||
+      getComputedStyle(hit.action).pointerEvents === 'none';
+    return hit;
+  }
+
+  function handleCheckIn(docs) {
+    if (!running || waitingSince || multiple) return;
+    const hit = checkInDialog(docs);
+    const now = Date.now();
+    if (hit) {
+      if (!checkIn) checkIn = { stage: 'ready', since: now };
+      if (hit.blocked) {
+        checkIn.status = '请检查随堂打卡窗口，按钮不可用或有多个匹配项。';
+        return;
+      }
+      // 提交后等待平台显示成功，按钮重绘也不重复提交。
+      if (checkIn.stage === 'continue' || (!hit.success && checkIn.stage === 'sent')) {
+        if (now - checkIn.since > 12000) checkIn.status = '打卡窗口仍在，请手动查看并处理。';
+        return;
+      }
+      checkIn.stage = hit.success ? 'continue' : 'sent';
+      checkIn.since = now;
+      checkIn.status = hit.success ? '打卡成功，正在继续学习…' : '已点击确定打卡，正在等待平台确认…';
+      hit.action.click();
+      return;
+    }
+    if (!checkIn) return;
+    // 等待平台切换弹窗。只有确认成功并且弹窗关闭后，才补一次播放。
+    if (checkIn.stage !== 'continue' && now - checkIn.since < 12000) return;
+    const resume = checkIn.stage === 'continue';
+    checkIn = null;
+    if (video?.ended) return ended();
+    if (resume && video?.paused) {
+      attempted = false;
+      startVideo();
+    }
+  }
+
   function nextButton(docList) {
     const labels = /^(下一节(课)?|下一小节|下一课(时)?|下一讲|下一(个|段)?视频|下一课件)$/;
     const controls = [];
@@ -178,6 +252,7 @@
 
   function stop(reason) {
     running = false;
+    checkIn = null;
     attempted = false;
     waitingSince = 0;
     clearTimeout(nextTimer);
@@ -188,7 +263,7 @@
 
   function startVideo() {
     const target = video;
-    if (!running || !target || target.ended || attempted) return;
+    if (!running || checkIn || !target || target.ended || attempted) return;
     attempted = true;
     target.play().catch(err => {
       if (target !== video || !running || err.name === 'AbortError') return;
@@ -204,7 +279,7 @@
     clearTimeout(nextTimer);
     // 先给播放器留出自行切节的时间。用户在 AI 标签页时，播完再展开目录。
     function advance(reopened = false) {
-      if (!running || completed !== video || !visible(completed) || !completed.ended ||
+      if (!running || checkIn || completed !== video || !visible(completed) || !completed.ended ||
           completed.currentSrc !== source || location.href !== page) return;
       let next;
       if (useCatalog) {
@@ -269,7 +344,8 @@
 
   function render() {
     let status = message;
-    if (waitingSince) status = '正在等待下一节视频…';
+    if (checkIn) status = checkIn.status;
+    else if (waitingSince) status = '正在等待下一节视频…';
     else if (multiple) status = '检测到多个视频，请先播放要学习的那一个。';
     else if (!video && !status) status = hasForeignFrame ? '未识别到视频。播放器可能位于外部嵌入页。' : '请打开一节包含视频的课程。';
     else if (video && !status) {
@@ -292,11 +368,13 @@
   }
 
   function scan() {
-    const videos = documents().flatMap(doc => [...doc.querySelectorAll('video')].filter(visible));
+    const docs = documents();
+    const videos = docs.flatMap(doc => [...doc.querySelectorAll('video')].filter(visible));
     const playing = videos.filter(item => !item.paused && !item.ended);
     const target = videos.length === 1 ? videos[0] : playing.length === 1 ? playing[0] :
       (running && videos.includes(video) && !playing.length ? video : null);
     multiple = videos.length > 1 && !target;
+    handleCheckIn(docs);
     if (target !== video) {
       message = '';
       bind(target);
@@ -315,6 +393,7 @@
       message = '';
       running = true;
       attempted = false;
+      handleCheckIn(documents());
       startVideo();
       render();
     }
