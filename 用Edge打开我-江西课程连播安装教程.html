@@ -1,0 +1,443 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>江西课程连播｜安装与使用教程</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#f4f6f5;color:#193638;font:17px/1.8 "Microsoft YaHei UI","Microsoft YaHei",sans-serif}
+main{max-width:800px;margin:auto;padding:36px 22px 68px}
+header{margin:0 0 25px}
+h1,h2,p{margin:0}
+h1{font-size:clamp(27px,5vw,38px);line-height:1.35;letter-spacing:-.04em;margin:6px 0 12px}
+h2{font-size:21px;line-height:1.5;margin:0 0 12px;display:flex;align-items:baseline;gap:12px}
+h2 span{display:inline-grid;place-items:center;flex-shrink:0;color:#fff;background:#14665e;width:32px;height:32px;border-radius:50%;font:600 17px/1 Arial}
+section{border:1px solid #d9e4df;border-radius:15px;background:white;padding:23px 27px;margin:15px 0}
+ol{margin:10px 0 0;padding-left:1.6em}
+li{margin:8px 0;padding-left:3px}
+li::marker,small{color:#216c62;font-weight:600}
+a{color:#075f58;text-underline-offset:4px}
+.action{display:inline-block;cursor:pointer;font-family:inherit;font-size:16px;font-weight:600;color:white;background:#11665b;border:0;padding:11px 18px;border-radius:8px;text-decoration:none;line-height:1.6;margin:5px 0}
+.action:hover{background:#064e46}
+kbd,code{color:#193638;background:#eff4f3;border:1px solid #d9e4df;border-radius:5px;padding:1px 5px;font:95% Consolas,monospace;white-space:nowrap}
+.tip{font-size:15px;color:#4d6364;margin-top:10px}
+#result{color:#0c6358;font-weight:600;min-height:1.8em}
+details{border-top:1px solid #e0e9e5;margin-top:13px;padding-top:12px}
+summary{cursor:pointer;color:#145e57;font-weight:600}
+textarea{display:block;width:100%;height:180px;font:14px/1.5 Consolas,monospace;resize:vertical;margin:10px 0 0}
+details p{margin-top:6px}
+footer{font-size:14px;color:#4e6566;padding:5px}
+@media(max-width:560px){main{padding:22px 12px}section{padding:18px 15px}body{font-size:16px}h2{font-size:19px}}
+</style>
+</head>
+<body>
+<main>
+<header>
+<small>Windows 电脑 · Microsoft Edge 浏览器 · v1.1.0</small>
+<h1>江西课程连播安装教程</h1>
+<p>第一次使用，按下面 5 步操作。以后看课直接从<a href="#play">第 5 步</a>开始。<br>请保留这张教程页，安装过程中会回来复制脚本。</p>
+</header>
+<section>
+<h2><span>1</span>在 Edge 里安装篡改猴</h2>
+<p>篡改猴是用来运行课程连播脚本的浏览器扩展。如果已经装过，直接看第 2 步。</p>
+<p><a class="action" href="https://microsoftedge.microsoft.com/addons/detail/tampermonkey/iikmkjmpaadaobahmlepeloendndfphd?gl=CN&amp;hl=zh-CN" target="_blank" rel="noopener noreferrer">打开 Edge 官方商店安装页 ↗</a></p>
+<ol>
+<li>在新打开的页面中，确认名称为「篡改猴」，作者为 Jan Biniok。</li>
+<li>点击「获取」，弹窗中点「添加扩展」。若已显示「删除」或「移除」，说明已经装好。</li>
+<li>点击 Edge 右上角的拼图图标「扩展」，找到「篡改猴」。可以点旁边的眼睛图标或「在工具栏中显示」，方便以后找到它。</li>
+</ol>
+</section>
+<section>
+<h2><span>2</span>允许篡改猴运行脚本</h2>
+<ol>
+<li>在 Edge 按 <kbd>Ctrl + T</kbd> 打开新标签页。在顶部地址栏输入 <code>edge://extensions</code>，按回车。</li>
+<li>找到「篡改猴」，确认开关已打开，点「详细信息」。</li>
+<li>如果看到「允许用户脚本」，将它打开。如果没有这一项，返回扩展列表，打开「开发人员模式」或「开发者模式」。两种方式选一种即可。</li>
+<li>点击浏览器顶部名为「江西课程连播｜安装与使用教程」的标签页，回到这里。</li>
+</ol>
+<p class="tip">找不到开关时，可以查看<a href="https://www.tampermonkey.net/faq.php?locale=zh&amp;q=Q209" target="_blank" rel="noopener noreferrer">篡改猴官方权限图解 ↗</a>。</p>
+</section>
+<section>
+<h2><span>3</span>把连播脚本复制到篡改猴</h2>
+<p>点下面的按钮。复制成功后，直接按下面的步骤操作。</p>
+<button class="action" type="button" id="copy">复制完整脚本</button>
+<p id="result" role="status" aria-live="polite"></p>
+<details id="manual"><summary>手动复制或查看脚本全文</summary>
+<p>点一下下方代码框，按 <kbd>Ctrl + A</kbd> 全选，再按 <kbd>Ctrl + C</kbd> 复制。</p>
+<textarea id="source" aria-label="完整脚本" readonly spellcheck="false">// ==UserScript==
+// @name         江西智慧教育 · 课程连播
+// @namespace    urn:jx-course-player
+// @version      1.1.0
+// @description  支持江西全员培训教师学习平台和江西智慧教育平台，视频播完后自动打开下一节。
+// @match        https://www.ttcdw.cn/p/course/videorevision/*
+// @match        https://smartjxedu.cn/*
+// @match        https://*.smartjxedu.cn/*
+// @match        https://*.jx.smartedu.cn/*
+// @match        https://jx.smartedu.cn/*
+// @match        https://basic.jxeduyun.com/*
+// @grant        none
+// @noframes
+// @run-at       document-idle
+// ==/UserScript==
+
+(() =&gt; {
+  'use strict';
+
+  if (window !== window.top || document.querySelector('#jx-course-player')) return;
+
+  const useCatalog = location.hostname === 'www.ttcdw.cn' &amp;&amp; location.pathname.startsWith('/p/course/videorevision/');
+  const host = document.createElement('aside');
+  host.id = 'jx-course-player';
+  host.style.cssText = 'all:initial;position:fixed;right:16px;bottom:16px;z-index:2147483646;';
+  const ui = host.attachShadow({ mode: 'open' });
+  ui.innerHTML = `
+    &lt;style&gt;
+      * { box-sizing: border-box; }
+      section { width: min(284px, calc(100vw - 32px)); background: #fff; color: #193a40;
+        font: 14px/1.55 "Microsoft YaHei", sans-serif; padding: 15px 16px;
+        border: 1px solid #b8cfcf; border-radius: 12px; box-shadow: 0 4px 18px #18373824; }
+      header { display: flex; justify-content: space-between; align-items: center; gap: 10px; }
+      strong { font-size: 16px; }
+      button { font: inherit; cursor: pointer; }
+      header button { border: 0; background: transparent; color: #36636b; }
+      p { margin: 12px 0; }
+      progress { display: block; width: 100%; height: 6px; accent-color: #14756b; }
+      small { display: block; margin: 5px 0 12px; color: #52686c; font-variant-numeric: tabular-nums; }
+      #action { border: 0; border-radius: 6px; background: #14665e; color: #fff; padding: 7px 14px; }
+      #action:disabled { background: #e5eceb; color: #536664; cursor: default; }
+      [hidden] { display: none; }
+      section.compact { width: auto; padding: 7px 12px; }
+    &lt;/style&gt;
+    &lt;section aria-label="课程连播助手"&gt;
+      &lt;header&gt;&lt;strong&gt;课程连播&lt;/strong&gt;&lt;button id="fold" aria-expanded="true"&gt;收起&lt;/button&gt;&lt;/header&gt;
+      &lt;div id="details"&gt;
+        &lt;p id="status" role="status"&gt;&lt;/p&gt;
+        &lt;progress id="bar" max="1" value="0" aria-label="本节视频进度"&gt;&lt;/progress&gt;
+        &lt;small id="clock"&gt;&lt;/small&gt;
+        &lt;button id="action"&gt;开始连播&lt;/button&gt;
+      &lt;/div&gt;
+    &lt;/section&gt;`;
+  document.body.append(host);
+  const el = id =&gt; ui.getElementById(id);
+  const carryKey = 'jx-course-player:next';
+  let running = false;
+  let video = null;
+  let listeners = null;
+  let attempted = false;
+  let nextTimer = 0;
+  let waitingSince = 0;
+  let message = '';
+  let hasForeignFrame = false;
+  let multiple = false;
+  let didFold = false;
+
+  // 只在点击下一节后的短时间内，将连播传给同一标签页的新页面。
+  try {
+    const expires = Number(sessionStorage.getItem(carryKey));
+    sessionStorage.removeItem(carryKey);
+    running = Date.now() &lt; expires;
+  } catch { /* 浏览器禁用存储时，仍支持单页连播。 */ }
+
+  function clearCarry() {
+    try { sessionStorage.removeItem(carryKey); } catch { /* 存储不可用。 */ }
+  }
+
+  function visible(node) {
+    const rect = node.getBoundingClientRect();
+    return rect.width &gt; 0 &amp;&amp; rect.height &gt; 0 &amp;&amp;
+      node.checkVisibility?.({ visibilityProperty: true, opacityProperty: true }) !== false;
+  }
+
+  function documents() {
+    const docs = [document];
+    hasForeignFrame = false;
+    for (const doc of docs) {
+      for (const frame of doc.querySelectorAll('iframe')) {
+        if (!visible(frame)) continue;
+        try {
+          const child = frame.contentDocument;
+          if (child &amp;&amp; !docs.includes(child)) docs.push(child);
+          if (!child) hasForeignFrame = true;
+        } catch { hasForeignFrame = true; }
+      }
+    }
+    return docs;
+  }
+
+  function nextButton(docList) {
+    const labels = /^(下一节(课)?|下一小节|下一课(时)?|下一讲|下一(个|段)?视频|下一课件)$/;
+    const controls = [];
+    for (const doc of docList) {
+      for (const node of doc.querySelectorAll('button,a,[role="button"],input[type="button"],[onclick],[title],[aria-label]')) {
+        if (!visible(node) || node.closest(':disabled,[aria-disabled="true"],[inert]')) continue;
+        const names = [node.innerText, node.title, node.getAttribute('aria-label'), node.value];
+        if (!names.some(name =&gt; labels.test(String(name || '').replace(/\s+/g, '').replace(/[&gt;›»→]+$/, '')))) continue;
+        const action = node.closest('button,a,[role="button"],[onclick]') || node;
+        if (action.closest('[target="_blank"]') || controls.includes(action)) continue;
+        controls.push(action);
+      }
+    }
+    return controls.length === 1 ? controls[0] : null;
+  }
+
+  // 录屏中的目录行同时包含小节编号、时长和百分比，标题与进度可能分居不同子节点。
+  function catalogTab() {
+    const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+    for (let text = walker.nextNode(); text; text = walker.nextNode()) {
+      if (text.data.trim() === '课程目录' &amp;&amp; visible(text.parentElement)) return text.parentElement;
+    }
+    return null;
+  }
+
+  function catalogRows(tab) {
+    const rows = new Map();
+    const time = /\d{1,2}:[0-5]\d:[0-5]\d/;
+    const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+    for (let text = walker.nextNode(); text; text = walker.nextNode()) {
+      if (!time.test(text.data) || text.parentElement.closest('script,style,template')) continue;
+      for (let row = text.parentElement; row &amp;&amp; row !== document.body; row = row.parentElement) {
+        if (row.contains(tab) || row.querySelector('video,iframe')) break;
+        const label = row.innerText || '';
+        const fields = label.split(time);
+        if (fields.length !== 2) break;
+        const title = fields[0].trim();
+        const number = title.match(/(?:^|[^\d.])(\d+\.\d+(?:\.\d+)*)/);
+        if (!number || !/\d\s*%/.test(label) || !visible(row)) continue;
+        rows.set(row, number[1]);
+        break;
+      }
+    }
+    return [...rows].map(([node, number]) =&gt; ({ node, number }));
+  }
+
+  function selectedRow({ node }) {
+    if (node.matches('[aria-current="true"],[aria-selected="true"],[aria-current="step"]') ||
+        /(?:^|[\s_-])(active|selected|current|playing)(?:$|[\s_-])/i.test(node.className)) return true;
+    // 该页面在当前小节整行使用蓝色背景，未选中行使用白色背景。
+    const rgb = getComputedStyle(node).backgroundColor.match(/\d+/g);
+    if (!rgb) return false;
+    const [red, green, blue] = rgb.map(Number);
+    return blue &gt; 150 &amp;&amp; blue - red &gt; 65 &amp;&amp; blue - green &gt; 40;
+  }
+
+  function catalogNext(rows) {
+    const selected = rows.filter(selectedRow);
+    if (selected.length !== 1) {
+      stop('无法确定当前小节，请展开课程目录并选择要播放的小节。');
+      return null;
+    }
+    const current = selected[0];
+    const next = rows[rows.indexOf(current) + 1];
+    if (!next) {
+      stop('已播完目录中最后一个可见小节，请查看课程目录。');
+      return null;
+    }
+    const parts = current.number.split('.').map(Number);
+    parts[parts.length - 1]++;
+    if (parts.join('.') !== next.number ||
+        next.node.closest(':disabled,[aria-disabled="true"],[inert],.disabled,[target="_blank"]')) {
+      stop('下一小节不可用或编号不连续，请在目录中选择。');
+      return null;
+    }
+    return next.node;
+  }
+
+  function stop(reason) {
+    running = false;
+    attempted = false;
+    waitingSince = 0;
+    clearTimeout(nextTimer);
+    clearCarry();
+    message = reason;
+    render();
+  }
+
+  function startVideo() {
+    const target = video;
+    if (!running || !target || target.ended || attempted) return;
+    attempted = true;
+    target.play().catch(err =&gt; {
+      if (target !== video || !running || err.name === 'AbortError') return;
+      stop(err.name === 'NotAllowedError' ? '浏览器需要一次点击，请点“开始连播”。' : '视频暂时无法播放，请检查播放器后重试。');
+    });
+  }
+
+  function ended() {
+    if (!running || !video?.ended) return;
+    const completed = video;
+    const source = completed.currentSrc;
+    const page = location.href;
+    clearTimeout(nextTimer);
+    // 先给播放器留出自行切节的时间。用户在 AI 标签页时，播完再展开目录。
+    function advance(reopened = false) {
+      if (!running || completed !== video || !visible(completed) || !completed.ended ||
+          completed.currentSrc !== source || location.href !== page) return;
+      let next;
+      if (useCatalog) {
+        const tab = catalogTab();
+        if (!tab) return stop('未找到“课程目录”，请在课程页手动选择下一小节。');
+        const rows = catalogRows(tab);
+        if (!reopened &amp;&amp; !rows.length) {
+          tab.click();
+          nextTimer = setTimeout(() =&gt; advance(true), 900);
+          return;
+        }
+        next = catalogNext(rows);
+        if (!next) return;
+      } else {
+        next = nextButton(documents());
+        if (!next) return stop('本节已播完。未找到唯一可用的“下一节”，请查看课程目录。');
+      }
+      try { sessionStorage.setItem(carryKey, String(Date.now() + 20000)); } catch { /* 可继续单页切换。 */ }
+      waitingSince = Date.now();
+      next.click();
+      render();
+    }
+    nextTimer = setTimeout(advance, 1200);
+  }
+
+  function bind(target) {
+    clearTimeout(nextTimer);
+    listeners?.abort();
+    video = target;
+    attempted = false;
+    if (!target) return;
+    waitingSince = 0;
+    clearCarry();
+    listeners = new AbortController();
+    const on = (name, fn) =&gt; target.addEventListener(name, fn, { signal: listeners.signal });
+    on('ended', ended);
+    on('loadedmetadata', () =&gt; {
+      clearTimeout(nextTimer);
+      waitingSince = 0;
+      clearCarry();
+      attempted = false;
+      startVideo();
+      render();
+    });
+    on('playing', () =&gt; { waitingSince = 0; clearCarry(); message = ''; render(); });
+    on('pause', render);
+    on('error', () =&gt; { if (running) stop('视频加载失败，请检查课程播放器后重试。'); });
+    startVideo();
+  }
+
+  function formatTime(seconds) {
+    const total = Math.floor(seconds);
+    return Math.floor(total / 60) + ':' + String(total % 60).padStart(2, '0');
+  }
+
+  function fold(compact) {
+    ui.querySelector('section').classList.toggle('compact', compact);
+    el('details').hidden = compact;
+    el('fold').textContent = compact ? '展开' : '收起';
+    el('fold').setAttribute('aria-expanded', String(!compact));
+  }
+
+  function render() {
+    let status = message;
+    if (waitingSince) status = '正在等待下一节视频…';
+    else if (multiple) status = '检测到多个视频，请先播放要学习的那一个。';
+    else if (!video &amp;&amp; !status) status = hasForeignFrame ? '未识别到视频。播放器可能位于外部嵌入页。' : '请打开一节包含视频的课程。';
+    else if (video &amp;&amp; !status) {
+      if (!running) status = '已识别课程视频，可以开始连播。';
+      else if (video.ended) status = '本节已播完，正在检查下一节。';
+      else if (video.paused) status = '视频已暂停，可在播放器中继续。';
+      else status = useCatalog ? '正在播放，播完后按右侧课程目录连播。' : '正在播放，播完后自动进入下一节。';
+    }
+    if (el('status').textContent !== status) el('status').textContent = status;
+    const duration = video?.duration;
+    const timed = Number.isFinite(duration) &amp;&amp; duration &gt; 0;
+    el('bar').hidden = !timed;
+    el('clock').hidden = !timed;
+    if (timed) {
+      el('bar').value = video.currentTime / duration;
+      el('clock').textContent = formatTime(video.currentTime) + ' / ' + formatTime(duration);
+    }
+    el('action').disabled = !running &amp;&amp; (!video || video.ended);
+    el('action').textContent = running ? '停止连播' : '开始连播';
+  }
+
+  function scan() {
+    const videos = documents().flatMap(doc =&gt; [...doc.querySelectorAll('video')].filter(visible));
+    const playing = videos.filter(item =&gt; !item.paused &amp;&amp; !item.ended);
+    const target = videos.length === 1 ? videos[0] : playing.length === 1 ? playing[0] :
+      (running &amp;&amp; videos.includes(video) &amp;&amp; !playing.length ? video : null);
+    multiple = videos.length &gt; 1 &amp;&amp; !target;
+    if (target !== video) {
+      message = '';
+      bind(target);
+    }
+    if (waitingSince &amp;&amp; Date.now() - waitingSince &gt; 15000) stop('已点下一节，尚未检测到新视频，请查看课程页面。');
+    if (!didFold) fold(!video &amp;&amp; !running);
+    render();
+  }
+
+  el('fold').onclick = () =&gt; { didFold = true; fold(!el('details').hidden); };
+  el('action').onclick = () =&gt; {
+    if (running) {
+      video?.pause();
+      stop('连播已停止。');
+    } else if (video &amp;&amp; !video.ended) {
+      message = '';
+      running = true;
+      attempted = false;
+      startVideo();
+      render();
+    }
+  };
+  scan();
+  window.setInterval(scan, 1000);
+})();
+</textarea>
+</details>
+<ol>
+<li>点 Edge 右上角的拼图图标，点「篡改猴」，再点<strong>「添加新脚本…」</strong>。如果已经进了管理面板，可以点顶部的「＋」。</li>
+<li>新页面会显示几行默认代码。用鼠标在<strong>代码文字中间</strong>点一下，按 <kbd>Ctrl + A</kbd> 全选。</li>
+<li>按 <kbd>Ctrl + V</kbd> 粘贴。开头几行应当能看到「江西智慧教育 · 课程连播」和版本号「1.1.0」。</li>
+<li>按 <kbd>Ctrl + S</kbd> 保存。如果弹出确认窗口，核对脚本名称后点「保存」或「安装」。</li>
+</ol>
+<p class="tip">使用组合键时，按住键盘左下角的 Ctrl，轻按一次字母键，然后一起松开。如果弹出“另存为网页”，请取消，点一下代码区再保存。</p>
+</section>
+<section>
+<h2><span>4</span>确认安装成功</h2>
+<p>点击「篡改猴」→「管理面板」→「已安装脚本」。找到<strong>江西智慧教育 · 课程连播</strong>，确认版本为 <strong>1.1.0</strong>，左侧启用开关显示为绿色。灰色时点一次开关。</p>
+</section>
+<section id="play">
+<h2><span>5</span>登录平台，开始连播</h2>
+<a class="action" href="https://www.smartjxedu.cn/" target="_blank" rel="noopener noreferrer">打开江西教师培训平台 ↗</a>
+<ol>
+<li>用自己的账号登录，进入参加的培训项目，点击「我的课堂」。</li>
+<li>选课程分类，在想看的课程旁点击「学习」。如果弹出新标签页，请切换到有视频和右侧「课程目录」的页面。</li>
+<li>等视频加载出来，点右侧目录中想看的小节，例如 1.1。如果安装前就开着视频页，先按 <kbd>F5</kbd> 刷新。</li>
+<li>在网页右下角找「课程连播」。如果只看到小条，点「展开」，再点<strong>「开始连播」</strong>。按钮变为「停止连播」就说明连播已经开启。</li>
+<li>保持视频页打开。第一节自然播完后，看右侧蓝色选中项是否从 1.1 移到 1.2，并确认新视频开始播放。</li>
+</ol>
+<p class="tip">临时暂停可点击视频里的暂停键。要结束连播，点面板的「停止连播」。本门课结束后，请回「我的课堂」选择下一门课。学时以平台记录为准。</p>
+</section>
+<section>
+<h2>遇到问题时</h2>
+<details><summary>右下角没有面板</summary><p>先退出视频全屏，确认已点「学习」进入视频页。示例播放页地址以 <code>www.ttcdw.cn</code> 开头。再检查第 2 步的权限、第 4 步的开关，回视频页按 F5。请在装了篡改猴的同一个 Edge 窗口里打开课程。</p></details>
+<details><summary>“开始连播”是灰色，或者视频没动</summary><p>先点右侧「课程目录」中的小节，等待画面出现，再手动点击视频中央的播放按钮。看到画面正常播放后，再点「开始连播」。</p></details>
+<details><summary>第一节播完却没有切换</summary><p>先看面板提示。遇到平台弹窗，请按页面提示处理。若目录没有高亮项、编号不连续或已到最后一节，脚本会停止。手动选下一节后，再点「开始连播」。</p></details>
+<details><summary>还是用不了，怎么请朋友帮忙？</summary><p>发一张能看到播放页域名、右侧目录和连播面板的截图，说明卡在第几步。遮住姓名、账号、二维码和网址问号后面的参数。</p></details>
+</section>
+<footer>这份教程已内置 v1.1.0 脚本。连播功能在 Edge 本地模拟页面通过测试，实际课程页面可能有差异。</footer>
+</main>
+<script>
+const source = document.getElementById('source');
+const result = document.getElementById('result');
+document.getElementById('copy').addEventListener('click', async () => {
+  try {
+    await navigator.clipboard.writeText(source.value);
+    result.textContent = '已复制。现在打开篡改猴，点「添加新脚本…」。';
+  } catch {
+    document.getElementById('manual').open = true;
+    source.focus();
+    source.select();
+    result.textContent = '代码已选中，请按 Ctrl + C 复制，再打开篡改猴。';
+  }
+});
+</script>
+</body>
+</html>
